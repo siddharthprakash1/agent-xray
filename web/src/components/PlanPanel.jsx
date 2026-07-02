@@ -1,8 +1,10 @@
 // ============================================================
 // PlanPanel — a live checklist from `plan_update`. Items animate
-// todo -> doing -> done with a satisfying check.
+// todo -> doing -> done with a satisfying spring: the check ring
+// pops, a draw-on SVG checkmark strokes in, and rows stagger.
 // ============================================================
 import { motion, AnimatePresence } from 'framer-motion';
+import { SPRING, SPRING_SNAP, useReducedMotionPref } from '../motion';
 
 const STATUS_META = {
   todo: { color: 'var(--muted)', label: 'todo' },
@@ -11,6 +13,7 @@ const STATUS_META = {
 };
 
 export default function PlanPanel({ plan }) {
+  const reduce = useReducedMotionPref();
   const done = plan.filter((i) => i.status === 'done').length;
   const total = plan.length;
 
@@ -25,6 +28,7 @@ export default function PlanPanel({ plan }) {
         <AnimatePresence initial={false}>
           {plan.map((item, i) => {
             const meta = STATUS_META[item.status] || STATUS_META.todo;
+            const isDone = item.status === 'done';
             return (
               <motion.div
                 key={item.id}
@@ -33,17 +37,27 @@ export default function PlanPanel({ plan }) {
                 initial={{ opacity: 0, x: -12 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 12 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 26, delay: i * 0.02 }}
+                transition={reduce ? { duration: 0 } : { ...SPRING, delay: i * 0.03 }}
               >
-                <div className="plan-check" style={{ borderColor: meta.color }}>
-                  {item.status === 'done' && (
+                <motion.div
+                  className="plan-check"
+                  style={{ borderColor: meta.color }}
+                  animate={
+                    reduce
+                      ? { scale: 1 }
+                      : isDone
+                        ? { scale: [1, 1.28, 1], borderColor: 'var(--ok)' }
+                        : { scale: 1 }
+                  }
+                  transition={isDone ? SPRING_SNAP : { duration: 0.2 }}
+                >
+                  {isDone && (
                     <motion.svg
                       viewBox="0 0 24 24"
                       width="14"
                       height="14"
-                      initial={{ pathLength: 0, opacity: 0 }}
-                      animate={{ pathLength: 1, opacity: 1 }}
-                      transition={{ duration: 0.4, ease: 'easeOut' }}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
                     >
                       <motion.path
                         d="M4 12.5 L10 18 L20 6"
@@ -52,26 +66,33 @@ export default function PlanPanel({ plan }) {
                         strokeWidth="3"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        initial={{ pathLength: 0 }}
+                        initial={{ pathLength: reduce ? 1 : 0 }}
                         animate={{ pathLength: 1 }}
-                        transition={{ duration: 0.4 }}
+                        transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 180, damping: 20, delay: 0.05 }}
                       />
                     </motion.svg>
                   )}
-                  {item.status === 'doing' && (
+                  {item.status === 'doing' && !reduce && (
                     <motion.span
                       className="plan-spinner"
                       animate={{ rotate: 360 }}
                       transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
                     />
                   )}
-                </div>
-                <span className="plan-text" style={{ color: item.status === 'done' ? 'var(--muted)' : 'var(--text)' }}>
+                </motion.div>
+                <span className="plan-text" style={{ color: isDone ? 'var(--muted)' : 'var(--text)' }}>
                   {item.text}
                 </span>
-                <span className="plan-status-pill" style={{ color: meta.color, borderColor: meta.color }}>
+                <motion.span
+                  className="plan-status-pill"
+                  style={{ color: meta.color, borderColor: meta.color }}
+                  initial={false}
+                  animate={reduce ? {} : { scale: [1, 1.08, 1] }}
+                  transition={{ duration: 0.3 }}
+                  key={item.status}
+                >
                   {meta.label}
-                </span>
+                </motion.span>
               </motion.div>
             );
           })}

@@ -1,10 +1,14 @@
 // ============================================================
 // LoopRing — center hero. An SVG orbit ring segmented into
 // Think -> Act -> Observe. The active phase (from `phase`)
-// illuminates and pulses; the iteration count (`iter`) sits in
-// the middle. A rotating comet traces the orbit while running.
+// illuminates with a spring, a glow pulse fires on every phase
+// change, a conic-gradient sweep rotates continuously behind the
+// ring, and the whole assembly gently "breathes" while running.
+// framer-motion springs drive the phase transitions (not tweens).
 // ============================================================
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence, useMotionValue, useSpring } from 'framer-motion';
+import { SPRING_SNAP, useReducedMotionPref } from '../motion';
 
 const PHASES = [
   { key: 'think', label: 'THINK', color: '#7C5CFF' },
@@ -31,11 +35,62 @@ function arcPath(cx, cy, r, start, end) {
 }
 
 export default function LoopRing({ phase, iter, running, ended }) {
+  const reduce = useReducedMotionPref();
   const activeIndex = PHASES.findIndex((p) => p.key === phase);
+  const activeColor = activeIndex >= 0 ? PHASES[activeIndex].color : '#7C5CFF';
+
+  // Glow pulse: bump a spring on every phase change so the ring
+  // flashes/expands then settles.
+  const pulse = useMotionValue(0);
+  const pulseSpring = useSpring(pulse, { stiffness: 260, damping: 14 });
+  const prevPhase = useRef(phase);
+  useEffect(() => {
+    if (phase && phase !== prevPhase.current && !reduce) {
+      pulse.set(1);
+      const id = setTimeout(() => pulse.set(0), 60);
+      prevPhase.current = phase;
+      return () => clearTimeout(id);
+    }
+    prevPhase.current = phase;
+  }, [phase, pulse, reduce]);
+
+  // Gentle "breathing" while running.
+  const breathe = running && !reduce
+    ? { scale: [1, 1.018, 1] }
+    : { scale: 1 };
 
   return (
     <div className="loopring">
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="loopring-svg" role="img" aria-label="Agent loop ring">
+      {/* Rotating conic-gradient sweep behind the ring (buttery continuous). */}
+      {!reduce && (
+        <motion.div
+          className="loopring-sweep"
+          style={{
+            background: `conic-gradient(from 0deg, transparent 0deg, ${activeColor}00 40deg, ${activeColor}55 120deg, ${activeColor}00 210deg, transparent 360deg)`,
+          }}
+          animate={{ rotate: 360 }}
+          transition={{ repeat: Infinity, duration: running ? 7 : 16, ease: 'linear' }}
+        />
+      )}
+
+      {/* Phase-change glow pulse. */}
+      <motion.div
+        className="loopring-pulse"
+        style={{
+          opacity: pulseSpring,
+          scale: useSpring(pulse, { stiffness: 200, damping: 18 }),
+          background: `radial-gradient(circle, ${activeColor}44, transparent 60%)`,
+        }}
+      />
+
+      <motion.svg
+        viewBox={`0 0 ${SIZE} ${SIZE}`}
+        className="loopring-svg"
+        role="img"
+        aria-label="Agent loop ring"
+        animate={breathe}
+        transition={{ repeat: Infinity, duration: 4.5, ease: 'easeInOut' }}
+      >
         <defs>
           <radialGradient id="ringGlow" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="rgba(124,92,255,0.18)" />
@@ -63,42 +118,43 @@ export default function LoopRing({ phase, iter, running, ended }) {
           return (
             <g key={p.key}>
               {active && (
-                <path
+                <motion.path
                   d={arcPath(C, C, R, start, end)}
                   fill="none"
                   stroke={p.color}
                   strokeWidth="14"
                   strokeLinecap="round"
                   filter={`url(#blur-${p.key})`}
-                  opacity="0.55"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: [0.45, 0.75, 0.55] }}
+                  transition={{ repeat: Infinity, duration: 2.4, ease: 'easeInOut' }}
                 />
               )}
               <motion.path
                 d={arcPath(C, C, R, start, end)}
                 fill="none"
                 stroke={p.color}
-                strokeWidth={active ? 11 : 8}
                 strokeLinecap="round"
                 initial={false}
                 animate={{
-                  opacity: active ? 1 : 0.28,
-                  strokeWidth: active ? 11 : 8,
+                  opacity: active ? 1 : 0.24,
+                  strokeWidth: active ? 12 : 8,
                 }}
-                transition={{ duration: 0.4, ease: 'easeOut' }}
+                transition={reduce ? { duration: 0 } : SPRING_SNAP}
               />
             </g>
           );
         })}
 
-        {/* rotating comet while running */}
-        {running && (
+        {/* rotating comet while running (spring-smoothed via linear rAF) */}
+        {running && !reduce && (
           <motion.g
             style={{ originX: '160px', originY: '160px' }}
             animate={{ rotate: 360 }}
             transition={{ repeat: Infinity, duration: 6, ease: 'linear' }}
           >
-            <circle cx={C} cy={C - R} r="4.5" fill="#EDECF2" opacity="0.9" />
-            <circle cx={C} cy={C - R} r="9" fill="#22D3EE" opacity="0.25" />
+            <circle cx={C} cy={C - R} r="4.5" fill="#EDECF2" opacity="0.95" />
+            <circle cx={C} cy={C - R} r="10" fill={activeColor} opacity="0.28" />
           </motion.g>
         )}
 
@@ -127,7 +183,7 @@ export default function LoopRing({ phase, iter, running, ended }) {
             </text>
           );
         })}
-      </svg>
+      </motion.svg>
 
       {/* center readout */}
       <div className="loopring-center">
@@ -148,7 +204,15 @@ export default function LoopRing({ phase, iter, running, ended }) {
           {ended ? (
             <span style={{ color: 'var(--ok)' }}>COMPLETE</span>
           ) : phase ? (
-            <span className="gradient-text">{phase.toUpperCase()}</span>
+            <motion.span
+              key={phase}
+              className="gradient-text"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={SPRING_SNAP}
+            >
+              {phase.toUpperCase()}
+            </motion.span>
           ) : (
             <span style={{ color: 'var(--muted)' }}>IDLE</span>
           )}

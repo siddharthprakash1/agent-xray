@@ -81,13 +81,27 @@ body {
   inset: 0;
   padding: 1px;
   border-radius: inherit;
-  background: linear-gradient(140deg, rgba(124, 92, 255, 0.55), rgba(34, 211, 238, 0.35) 55%, rgba(124, 92, 255, 0.12));
+  /* animated gradient hairline border (Aura border-gradient) */
+  background: linear-gradient(
+    130deg,
+    rgba(124, 92, 255, 0.55) 0%,
+    rgba(34, 211, 238, 0.45) 30%,
+    rgba(124, 92, 255, 0.12) 55%,
+    rgba(34, 211, 238, 0.45) 80%,
+    rgba(124, 92, 255, 0.55) 100%
+  );
+  background-size: 220% 220%;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
   pointer-events: none;
   opacity: 0.9;
+  animation: borderflow 12s ease-in-out infinite;
+}
+@keyframes borderflow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
 
 .panel-label {
@@ -139,4 +153,71 @@ body {
   opacity: 0.035;
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- Shiny / gradient animated text (React Bits ShinyText) ---------- */
+.shiny-text {
+  color: rgba(237, 236, 242, 0.62);
+  background: linear-gradient(
+    120deg,
+    rgba(237, 236, 242, 0.62) 40%,
+    #22D3EE 50%,
+    #a78bfa 56%,
+    rgba(237, 236, 242, 0.62) 66%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  display: inline;
+  animation-name: shine;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.shiny-text.disabled { animation: none; }
+@keyframes shine {
+  0% { background-position: 220% 0; }
+  100% { background-position: -120% 0; }
+}
+
+/* ---------- Spotlight / tilt panel wrapper (Aura) ---------- */
+.spotlight-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  will-change: transform;
+}
+.spotlight-wrap > .panel { width: 100%; }
+/* cursor-following radial glow layered over the glass panel */
+.spotlight-wrap > .glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(124, 92, 255, 0.16),
+    rgba(34, 211, 238, 0.06) 40%,
+    transparent 70%
+  );
+  opacity: calc(var(--spot, 0) * 1);
+  transition: opacity 0.4s ease;
+}
+
+/* ---------- Reduced-motion: calm the whole stage ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .shiny-text { animation: none; }
+  .chip-dot.live { animation: none; }
+  .ctx-summary-glow, .ctx-summary-sweep, .ctx-fill-shimmer { animation: none; }
+  .reason-caret { animation: none; opacity: 0.6; }
+  .spotlight-wrap > .glass::after { display: none; }
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }

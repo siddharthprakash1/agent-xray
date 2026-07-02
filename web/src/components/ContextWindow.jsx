@@ -1,16 +1,18 @@
 // ============================================================
 // ContextWindow — a vertical stack of turn-blocks that grows as
 // `context_stat.turns` increases, with a budget line at `max`.
-// On `compaction`, the older blocks smoothly collapse/morph into
-// ONE glowing "summary" block. This is the hero beat.
+// On `compaction`, the older blocks physically COLLAPSE and MERGE
+// into ONE glowing "summary" block (framer-motion layout + spring),
+// the token bar springs to its new width, and a gradient shimmer
+// sweeps along the fill. This is the hero beat.
 // ============================================================
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import CountUp from '../reactbits/CountUp';
+import { SPRING_SOFT, SPRING, useReducedMotionPref } from '../motion';
 
-// Each visible turn-block. We keep an id list so framer-motion can
-// animate additions and the collapse-into-summary morph via layout.
 export default function ContextWindow({ context, compaction, compacting }) {
+  const reduce = useReducedMotionPref();
   const { used = 0, max = 2000, turns = 0 } = context || {};
   const pct = Math.min(100, (used / max) * 100);
   const near = pct > 82;
@@ -60,13 +62,15 @@ export default function ContextWindow({ context, compaction, compacting }) {
         </div>
       </div>
 
-      {/* budget bar */}
+      {/* budget bar with a spring width + moving gradient shimmer */}
       <div className="ctx-bar">
         <motion.div
           className={`ctx-fill ${near ? 'near' : ''}`}
           animate={{ width: `${pct}%` }}
-          transition={{ type: 'spring', stiffness: 120, damping: 22 }}
-        />
+          transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 130, damping: 24, mass: 0.9 }}
+        >
+          {!reduce && <span className="ctx-fill-shimmer" />}
+        </motion.div>
         <div className="ctx-budgetline" />
       </div>
 
@@ -79,12 +83,13 @@ export default function ContextWindow({ context, compaction, compacting }) {
                 key={b.id}
                 layout
                 className="ctx-block ctx-summary"
-                initial={{ opacity: 0, scaleY: 0.2, filter: 'blur(8px)' }}
-                animate={{ opacity: 1, scaleY: 1, filter: 'blur(0px)' }}
-                exit={{ opacity: 0, scaleY: 0.2 }}
-                transition={{ type: 'spring', stiffness: 200, damping: 26 }}
+                initial={{ opacity: 0, scaleY: 0.15, y: -8, filter: 'blur(10px)' }}
+                animate={{ opacity: 1, scaleY: 1, y: 0, filter: 'blur(0px)' }}
+                exit={{ opacity: 0, scaleY: 0.15, filter: 'blur(8px)' }}
+                transition={reduce ? { duration: 0 } : SPRING_SOFT}
               >
                 <div className="ctx-summary-glow" />
+                <div className="ctx-summary-sweep" />
                 <div className="ctx-block-icon">⟐</div>
                 <div className="ctx-block-body">
                   <div className="ctx-block-title">Compacted summary</div>
@@ -98,8 +103,10 @@ export default function ContextWindow({ context, compaction, compacting }) {
                 className="ctx-block ctx-turn"
                 initial={{ opacity: 0, y: 14, scaleY: 0.6 }}
                 animate={{ opacity: 1, y: 0, scaleY: 1 }}
-                exit={{ opacity: 0, scaleY: 0.2, filter: 'blur(6px)' }}
-                transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+                // On compaction the turns get removed together — collapse
+                // upward and blur so they read as merging into the summary.
+                exit={{ opacity: 0, height: 0, scaleY: 0.1, y: -22, marginTop: 0, paddingTop: 0, paddingBottom: 0, filter: 'blur(6px)' }}
+                transition={reduce ? { duration: 0 } : SPRING}
               >
                 <div className="ctx-turn-bar" />
                 <div className="ctx-block-body">
@@ -119,11 +126,18 @@ export default function ContextWindow({ context, compaction, compacting }) {
           <motion.div
             className="ctx-flash"
             initial={{ opacity: 0 }}
-            animate={{ opacity: [0, 0.7, 0] }}
+            animate={{ opacity: [0, 0.85, 0] }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 1.4, times: [0, 0.25, 1] }}
+            transition={{ duration: 1.5, times: [0, 0.22, 1], ease: 'easeInOut' }}
           >
-            <span className="ctx-flash-text">COMPACTING</span>
+            <motion.span
+              className="ctx-flash-text"
+              initial={{ letterSpacing: '0.5em', scale: 0.9 }}
+              animate={{ letterSpacing: '0.28em', scale: 1 }}
+              transition={{ duration: 0.6, ease: 'easeOut' }}
+            >
+              COMPACTING
+            </motion.span>
             {compaction && (
               <span className="ctx-flash-sub mono">{compaction.before.toLocaleString()} → {compaction.after.toLocaleString()} tok</span>
             )}

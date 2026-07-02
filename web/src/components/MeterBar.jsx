@@ -1,10 +1,13 @@
 // ============================================================
 // MeterBar — live meters: iterations · tokens · est. cost ·
-// elapsed. Numbers animate with React Bits CountUp. Elapsed
-// ticks off a wall clock started at run_start.
+// elapsed. Numbers animate with React Bits CountUp; each value
+// gives a subtle spring scale-pop + glow flash when it jumps.
+// Elapsed ticks off a wall clock started at run_start.
 // ============================================================
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { motion, useAnimationControls } from 'framer-motion';
 import CountUp from '../reactbits/CountUp';
+import { useReducedMotionPref } from '../motion';
 
 function useElapsed(startPerf, ended) {
   const [ms, setMs] = useState(0);
@@ -22,7 +25,34 @@ function useElapsed(startPerf, ended) {
   return ms;
 }
 
+// A meter cell that pops (spring scale + glow flash) whenever its
+// tracked value changes.
+function MeterCell({ label, value, children, showDiv, reduce }) {
+  const controls = useAnimationControls();
+  const prev = useRef(value);
+  useEffect(() => {
+    if (reduce) return;
+    if (value !== prev.current) {
+      prev.current = value;
+      controls.start({
+        scale: [1, 1.12, 1],
+        transition: { type: 'spring', stiffness: 340, damping: 16 },
+      });
+    }
+  }, [value, controls, reduce]);
+  return (
+    <div className="meter-cell">
+      <div className="meter-label">{label}</div>
+      <motion.div className="meter-value" animate={controls}>
+        {children}
+      </motion.div>
+      {showDiv && <div className="meter-div" />}
+    </div>
+  );
+}
+
 export default function MeterBar({ iter, tokens, cost, elapsedStart, ended }) {
+  const reduce = useReducedMotionPref();
   const ms = useElapsed(elapsedStart, ended);
   const seconds = ms / 1000;
 
@@ -31,20 +61,24 @@ export default function MeterBar({ iter, tokens, cost, elapsedStart, ended }) {
   const costVal = cost && cost > 0 ? cost : tokens ? (tokens / 1_000_000) * 0.0 : 0;
 
   const meters = [
-    { label: 'ITERATIONS', node: <CountUp to={iter} duration={0.5} className="meter-num mono" /> },
-    { label: 'TOKENS', node: <CountUp to={tokens} separator="," duration={0.7} className="meter-num mono" /> },
-    { label: 'EST. COST', node: <CountUp to={costVal} prefix="$" decimals={4} duration={0.7} className="meter-num mono" /> },
-    { label: 'ELAPSED', node: <span className="meter-num mono">{seconds.toFixed(1)}<span className="meter-unit">s</span></span> },
+    { label: 'ITERATIONS', value: iter, node: <CountUp to={iter} duration={0.5} className="meter-num mono" /> },
+    { label: 'TOKENS', value: tokens, node: <CountUp to={tokens} separator="," duration={0.7} className="meter-num mono" /> },
+    { label: 'EST. COST', value: costVal, node: <CountUp to={costVal} prefix="$" decimals={4} duration={0.7} className="meter-num mono" /> },
+    { label: 'ELAPSED', value: Math.floor(seconds), node: <span className="meter-num mono">{seconds.toFixed(1)}<span className="meter-unit">s</span></span> },
   ];
 
   return (
     <div className="glass panel panel-meter">
       {meters.map((m, i) => (
-        <div className="meter-cell" key={m.label}>
-          <div className="meter-label">{m.label}</div>
-          <div className="meter-value">{m.node}</div>
-          {i < meters.length - 1 && <div className="meter-div" />}
-        </div>
+        <MeterCell
+          key={m.label}
+          label={m.label}
+          value={m.value}
+          showDiv={i < meters.length - 1}
+          reduce={reduce}
+        >
+          {m.node}
+        </MeterCell>
       ))}
     </div>
   );

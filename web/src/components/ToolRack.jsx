@@ -1,9 +1,14 @@
 // ============================================================
-// ToolRack — the agent's tools as tiles. On `tool_call` the tool
-// lifts/pulses and its args appear; on `tool_result` the result
-// streams in and then settles (green ok / red error).
+// ToolRack — the agent's tools as tiles. On `tool_call` the tile
+// springs/lifts with a soft glow AND a React Bits Click-Spark
+// ripple fires at the tile center; the result streams in and then
+// settles (green ok / red error, error tiles pulse red). Idle tiles
+// breathe subtly on a staggered offset.
 // ============================================================
+import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import ClickSpark from '../reactbits/ClickSpark';
+import { SPRING_SNAP, useReducedMotionPref } from '../motion';
 
 // The known tool registry (from BUILD_CONTRACT). We render all of
 // them so the rack reads as the agent's full capability surface,
@@ -28,6 +33,11 @@ function fmtArgs(args) {
 }
 
 export default function ToolRack({ tools, toolOrder }) {
+  const reduce = useReducedMotionPref();
+  const sparkRef = useRef(null);
+  const tileRefs = useRef({});
+  const lastCallRef = useRef(null);
+
   // Find the latest invocation per tool name and the single most recent call.
   const latestByName = {};
   toolOrder.forEach((id) => {
@@ -38,29 +48,76 @@ export default function ToolRack({ tools, toolOrder }) {
   const activeName = activeId && tools[activeId] ? tools[activeId].name : null;
   const activeTool = activeId ? tools[activeId] : null;
 
+  // Fire the click-spark ripple on the tile whenever a NEW tool call lands.
+  useEffect(() => {
+    if (!activeId || activeId === lastCallRef.current) return;
+    lastCallRef.current = activeId;
+    const t = tools[activeId];
+    if (!t) return;
+    const el = tileRefs.current[t.name];
+    // small delay so the tile's lift begins first, then the spark blooms
+    const id = setTimeout(() => {
+      sparkRef.current?.fireAtEl?.(el, t.name === 'finish' ? '#34D399' : '#22D3EE');
+    }, 70);
+    return () => clearTimeout(id);
+  }, [activeId, tools]);
+
   return (
     <div className="glass panel panel-tools">
+      <ClickSpark ref={sparkRef} sparkColor="#22D3EE" sparkCount={10} sparkRadius={26} sparkSize={13} duration={560} />
+
       <div className="panel-head">
         <div className="panel-label"><span className="dot" />Tool Rack</div>
         <div className="tools-count mono">{toolOrder.length} calls</div>
       </div>
 
       <div className="tool-grid">
-        {TOOLS.map((tool) => {
+        {TOOLS.map((tool, idx) => {
           const inst = latestByName[tool.name];
           const isActive = tool.name === activeName && activeTool && activeTool.state === 'calling';
           const ok = inst && inst.state === 'done' ? inst.ok : null;
+          const err = ok === false;
           return (
             <motion.div
               key={tool.name}
-              className={`tool-tile ${isActive ? 'active' : ''} ${ok === true ? 'ok' : ''} ${ok === false ? 'err' : ''}`}
-              animate={{
-                y: isActive ? -4 : 0,
-                scale: isActive ? 1.04 : 1,
-              }}
-              transition={{ type: 'spring', stiffness: 380, damping: 22 }}
+              ref={(el) => { tileRefs.current[tool.name] = el; }}
+              className={`tool-tile ${isActive ? 'active' : ''} ${ok === true ? 'ok' : ''} ${err ? 'err' : ''}`}
+              animate={
+                reduce
+                  ? { y: 0, scale: 1 }
+                  : isActive
+                    ? { y: -6, scale: 1.06 }
+                    : err
+                      ? { y: 0, scale: 1, x: [0, -2, 2, -1.5, 0] }
+                      : { y: [0, -1.5, 0], scale: 1 }
+              }
+              transition={
+                isActive
+                  ? SPRING_SNAP
+                  : err
+                    ? { duration: 0.35 }
+                    : { repeat: Infinity, duration: 4.5, delay: idx * 0.25, ease: 'easeInOut' }
+              }
             >
-              {isActive && (
+              {/* soft glow behind an active tile */}
+              {isActive && !reduce && (
+                <motion.div
+                  className="tool-glow"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: [0.5, 0.9, 0.6] }}
+                  transition={{ repeat: Infinity, duration: 1.6, ease: 'easeInOut' }}
+                />
+              )}
+              {/* error pulse ring */}
+              {err && !reduce && (
+                <motion.div
+                  className="tool-errpulse"
+                  initial={{ opacity: 0.7, scale: 0.9 }}
+                  animate={{ opacity: 0, scale: 1.4 }}
+                  transition={{ repeat: 2, duration: 0.9, ease: 'easeOut' }}
+                />
+              )}
+              {isActive && !reduce && (
                 <motion.div
                   className="tool-pulse"
                   initial={{ opacity: 0.6, scale: 0.9 }}
@@ -72,9 +129,14 @@ export default function ToolRack({ tools, toolOrder }) {
               <div className="tool-name mono">{tool.name}</div>
               <div className="tool-hint">{tool.hint}</div>
               {inst && inst.state === 'done' && (
-                <div className={`tool-badge ${inst.ok ? 'ok' : 'err'}`}>
+                <motion.div
+                  className={`tool-badge ${inst.ok ? 'ok' : 'err'}`}
+                  initial={{ opacity: 0, scale: 0.7 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={SPRING_SNAP}
+                >
                   {inst.ok ? '✓' : '✕'} {inst.ms}ms
-                </div>
+                </motion.div>
               )}
             </motion.div>
           );

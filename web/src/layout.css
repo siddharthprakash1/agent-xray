@@ -11,20 +11,31 @@
   z-index: 0;
 }
 
-/* Background layer sits behind everything, low opacity + subtle */
+/* Background layer sits behind everything, low opacity + subtle.
+   pointer-events auto so the fluid reacts to the cursor; it sits
+   below the UI (z -1) so clicks still fall through to nothing. */
 .bg-layer {
   position: fixed;
   inset: 0;
-  z-index: -1;
-  opacity: 0.55;
-  pointer-events: none;
+  z-index: -2;
+  opacity: 0.42;
 }
-.bg-layer::after {
-  /* deepen toward the edges so the WebGL bg reads as ambient, not busy */
-  content: '';
-  position: absolute;
+
+/* Aura progressive edge mask: a soft, multi-stop darkening toward the
+   edges + top so the fluid stays subtle behind the glass panels and
+   keeps text legible. Sits just above the fluid, below the UI. */
+.bg-mask {
+  position: fixed;
   inset: 0;
-  background: radial-gradient(120% 100% at 50% 40%, transparent 30%, rgba(10, 10, 15, 0.75) 100%);
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(115% 90% at 50% 42%, transparent 26%, rgba(10, 10, 15, 0.82) 100%),
+    linear-gradient(180deg, rgba(10,10,15,0.55) 0%, transparent 22%, transparent 74%, rgba(10,10,15,0.6) 100%),
+    linear-gradient(90deg, rgba(10,10,15,0.5) 0%, transparent 16%, transparent 84%, rgba(10,10,15,0.5) 100%);
+  /* progressive blur feel: a faint backdrop blur softens the fluid */
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
 }
 
 /* ---------------- App bar ---------------- */
@@ -114,6 +125,9 @@
 .cell-meter { grid-area: meter; }
 
 .cell > .panel { width: 100%; }
+/* Spotlight wrapper fills its cell and hands full height to the panel */
+.cell > .spotlight-wrap { width: 100%; min-height: 0; }
+.spotlight-wrap > .panel { height: 100%; }
 
 /* ---------------- Panel shell ---------------- */
 .panel {
@@ -139,7 +153,29 @@
   align-items: center;
   justify-content: center;
 }
-.loopring-svg { width: 100%; height: 100%; overflow: visible; }
+.loopring-svg { width: 100%; height: 100%; overflow: visible; position: relative; z-index: 1; }
+
+/* rotating conic-gradient sweep behind the ring */
+.loopring-sweep {
+  position: absolute;
+  inset: -6%;
+  border-radius: 50%;
+  z-index: 0;
+  filter: blur(14px);
+  opacity: 0.55;
+  pointer-events: none;
+  -webkit-mask: radial-gradient(closest-side, transparent 58%, #000 66%, #000 82%, transparent 90%);
+  mask: radial-gradient(closest-side, transparent 58%, #000 66%, #000 82%, transparent 90%);
+}
+/* phase-change glow pulse */
+.loopring-pulse {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  z-index: 0;
+  pointer-events: none;
+  filter: blur(10px);
+}
 .loopring-center {
   position: absolute;
   inset: 0;
@@ -187,12 +223,26 @@
   flex: 0 0 auto;
 }
 .ctx-fill {
+  position: relative;
   height: 100%;
   border-radius: 999px;
   background: var(--accent-grad);
   box-shadow: 0 0 12px rgba(34, 211, 238, 0.5);
+  overflow: hidden;
 }
 .ctx-fill.near { background: linear-gradient(120deg, #FB7185, #F59E0B); box-shadow: 0 0 14px rgba(251, 113, 133, 0.6); }
+/* moving gradient shimmer sweeping along the fill */
+.ctx-fill-shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,0.55) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: ctxshimmer 2.6s ease-in-out infinite;
+}
+@keyframes ctxshimmer {
+  0% { transform: translateX(-120%); }
+  60%, 100% { transform: translateX(220%); }
+}
 .ctx-budgetline {
   position: absolute;
   right: 3px; top: -3px; bottom: -3px;
@@ -240,6 +290,19 @@
   animation: sheen 4s ease-in-out infinite;
 }
 @keyframes sheen { 0%,100% { opacity: 0.4; } 50% { opacity: 0.9; } }
+/* diagonal light sweep that races across the summary after it forms */
+.ctx-summary-sweep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,0.28) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: ctxsweep 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes ctxsweep {
+  0% { transform: translateX(-120%); }
+  55%, 100% { transform: translateX(160%); }
+}
 .ctx-block-icon { font-size: 20px; color: var(--cyan); position: relative; z-index: 1; }
 .ctx-block-body { position: relative; z-index: 1; }
 .ctx-block-title { font-family: var(--font-display); font-size: 13px; font-weight: 600; text-transform: capitalize; }
@@ -306,6 +369,27 @@
   border: 1px solid rgba(34, 211, 238, 0.6);
   pointer-events: none;
 }
+/* soft radial glow behind an active tile */
+.tool-glow {
+  position: absolute;
+  inset: -1px;
+  border-radius: 12px;
+  background: radial-gradient(70% 90% at 50% 20%, rgba(124, 92, 255, 0.4), transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+/* red error pulse ring */
+.tool-errpulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  border: 1.5px solid rgba(251, 113, 133, 0.8);
+  box-shadow: 0 0 18px -2px rgba(251, 113, 133, 0.6);
+  pointer-events: none;
+}
+.tool-tile > .tool-glyph,
+.tool-tile > .tool-name,
+.tool-tile > .tool-hint { position: relative; z-index: 1; }
 .tool-glyph { font-size: 18px; line-height: 1; }
 .tool-name { font-size: 11.5px; color: var(--text); }
 .tool-hint { font-size: 9.5px; color: var(--muted); letter-spacing: 0.02em; }
@@ -399,6 +483,9 @@
   padding-right: 4px;
 }
 .reason-text { white-space: pre-wrap; }
+.reason-settled { color: var(--muted); }
+.reason-live-text { color: var(--text); }
+.reason-body .shiny-text { white-space: pre-wrap; }
 .reason-caret {
   display: inline-block;
   width: 8px; height: 16px;
