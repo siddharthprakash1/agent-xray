@@ -45,8 +45,8 @@ export default function App() {
           colorA="#7C5CFF"
           colorB="#22D3EE"
           speed={record ? 0.34 : 0.28}
-          amplitude={0.06}
-          intensity={record ? 1.15 : 1.0}
+          amplitude={0.09}
+          intensity={record ? 1.5 : 1.3}
           mouseReact={!record}
         />
       </div>

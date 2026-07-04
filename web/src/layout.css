@@ -18,7 +18,8 @@
   position: fixed;
   inset: 0;
   z-index: -2;
-  opacity: 0.42;
+  opacity: 0.58;
+  filter: saturate(1.4) brightness(1.2);
 }
 
 /* Aura progressive edge mask: a soft, multi-stop darkening toward the
@@ -30,7 +31,7 @@
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(115% 90% at 50% 42%, transparent 26%, rgba(10, 10, 15, 0.82) 100%),
+    radial-gradient(115% 90% at 50% 42%, transparent 34%, rgba(10, 10, 15, 0.68) 100%),
     linear-gradient(180deg, rgba(10,10,15,0.55) 0%, transparent 22%, transparent 74%, rgba(10,10,15,0.6) 100%),
     linear-gradient(90deg, rgba(10,10,15,0.5) 0%, transparent 16%, transparent 84%, rgba(10,10,15,0.5) 100%);
   /* progressive blur feel: a faint backdrop blur softens the fluid */
